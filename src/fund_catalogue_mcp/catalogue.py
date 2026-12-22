@@ -14,9 +14,12 @@ PLAN
 
 import datetime as dt
 import difflib
+import logging
 import re
 import sqlite3
+import sys
 import threading
+import unicodedata
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
@@ -61,13 +64,14 @@ COMPARED = [
     "size_eur",
 ]
 MAX_LIMIT = 20
+log = logging.getLogger(__name__)
 WORD_RE = re.compile(r"\w+")
 # Words that say nothing about the subject, in the languages people ask in. On real documents
 # "qué pasa si la gestora quiebra" ranked a passage about costs first, because of "si" and "la".
 STOPWORDS = set(
     """a al and are as com como con cual cuál de del does el els en es esta este for fondo fons fund
-    ha hay hi how i if in is it la las les lo los me mi of on or para pasa per por puc puedo que
-    qué què què quina quin se si sobre su the this to un una what y""".split()
+    ha hay hi how i if in is it la las les lo los me mi no not of on or para pasa per por puc
+    puede puedo que qué què què quina quin se si sobre su the this to un una what y""".split()
 )
 
 
@@ -81,6 +85,66 @@ def fts_query(text: str, joiner: str, skip: set[str] = frozenset()) -> str | Non
     return f" {joiner} ".join(f'"{w}"*' for w in words) or None
 
 
+PLAIN_STOPWORDS = {
+    "".join(c for c in unicodedata.normalize("NFKD", w) if not unicodedata.combining(c))
+    for w in STOPWORDS
+}
+
+# The law fixes the sections of a key information document, so most questions belong to one of them.
+# Per section: how people ask for it in Spanish, Catalan or English (no accents, start of word),
+# and the words the documents themselves use, in Spanish and in English.
+TOPICS: dict[str, tuple[str, str]] = {
+    "default": (
+        r"insolv|quiebr|quebr|fallid|bankrup|(no pued\w*|no pot|cannot|can t|unable to) pa(y|gar)",
+        "insolvencia pagar insolvency unable",
+    ),
+    "complaints": (r"reclam|quej|queix|complain", "reclamar reclamación complain complaint"),
+    "costs": (r"cost|comis|gasto|despes|fee|charge", "costes comisión costs fees"),
+    "holding": (
+        r"manten|holding|period\w* recom|termini|plazo|horizon|retir|early|earlier|how long",
+        "mantenimiento mantener recomendado holding",
+    ),
+    "risks": (
+        r"ries|risc|risk|sri|e?scenari|tension|stress|estres|perd|lose",
+        "riesgo escenario risk scenario",
+    ),
+    "product": (
+        r"objeti|objecti|politic|polic|dirigi|adreca|intended|minorista|retail|indice|index"
+        r"|divid|acumul|accumul|distribu",
+        "objetivo inversión índice minorista objective index retail",
+    ),
+}
+
+
+# GOAL:   compare text without caring about capitals, accents or punctuation.
+# RESULT: "¿Comisión de salida?" → "comision de salida".
+def plain_text(text: str) -> str:
+    split = unicodedata.normalize("NFKD", text.lower())
+    return " ".join(WORD_RE.findall("".join(c for c in split if not unicodedata.combining(c))))
+
+
+def plain_words(text: str) -> set[str]:
+    return set(plain_text(text).split()) - PLAIN_STOPWORDS
+
+
+# GOAL:   how many of the user's words a passage contains, each counted once.
+# HOW:    match the start of words, like the full-text search does.
+# RESULT: 2 for "indicador riesgo" in a passage about the risk indicator, but 1 in the bare heading
+#         "¿Qué riesgos corro?", which BM25 alone puts first because it is so short.
+def words_found(words: set[str], text: str) -> int:
+    padded = f" {plain_text(text)}"
+    return sum(f" {w}" in padded for w in words)
+
+
+# GOAL:   recognise which sections of the document a question is about.
+# HOW:    lower case, no accents, single spaces; then look for each topic at the start of a word.
+# RESULT: sections in the order the question mentions them; empty if it matches none.
+def guess_sections(query: str) -> list[str]:
+    plain = plain_text(query)
+    found = {name: re.search(rf"\b({asked})", plain) for name, (asked, _) in TOPICS.items()}
+    return sorted((n for n, m in found.items() if m), key=lambda n: found[n].start())
+
+
 class Catalogue:
     def __init__(self, path: Path) -> None:
         if not path.is_file():
@@ -92,13 +156,19 @@ class Catalogue:
         self.con = sqlite3.connect(
             f"{path.resolve().as_uri()}?mode=ro", uri=True, check_same_thread=False
         )
+        try:
+            self._prepare(path)
+        except Exception:
+            self.con.close()  # or Windows keeps the bad file locked and it can't be rebuilt
+            raise
+
+    def _prepare(self, path: Path) -> None:
         self.con.row_factory = sqlite3.Row
         self.con.execute("PRAGMA query_only = ON")
         # If someone hands over a doctored catalogue file, don't run functions hidden in its schema.
         self.con.execute("PRAGMA trusted_schema = OFF")
         version = self.con.execute("PRAGMA user_version").fetchone()[0]
         if version != SCHEMA_VERSION:
-            self.con.close()
             raise RuntimeError(
                 f"{path} has catalogue version {version}, this server needs {SCHEMA_VERSION}: "
                 "run scripts/build_catalogue.py again"
@@ -245,23 +315,45 @@ class Catalogue:
                 f"There is no document for {fund.name} in the catalogue. Its figures are in "
                 "get_fund. Use only_with_document in search_funds to find funds that have one."
             )
-        match = fts_query(query, "OR", STOPWORDS) if query else None
-        if match:
-            rows = self._rows(
-                "SELECT p.page, p.section, p.text FROM passages_fts "
-                "JOIN passages p ON p.id = passages_fts.rowid "
-                "WHERE passages_fts MATCH ? AND p.isin = ? "
-                "ORDER BY p.section IS NOT ?, bm25(passages_fts), p.id LIMIT ?",
-                [match, fund.isin, section, limit],
-            )
-        elif section:
-            rows = self._rows(
-                "SELECT page, section, text FROM passages WHERE isin = ? AND section = ? "
-                "ORDER BY id LIMIT ?",
-                [fund.isin, section, limit],
-            )
-        else:
+        guessed = [section] if section else guess_sections(query or "")
+        # Search the user's words first, then the documents' own words for that topic, so a Catalan
+        # question also matches a Spanish document. Mixed in one search, the added words drowned the
+        # user's: "exit fee" found the general costs passage instead of the one on exit fees.
+        extra = " ".join(TOPICS[g][1] for g in guessed if g in TOPICS and not section)
+        own = fts_query(query, "OR", STOPWORDS) if query else None
+        rows: list[sqlite3.Row] = []
+        if own:
+            found: list[sqlite3.Row] = []
+            for match in filter(None, [own, fts_query(extra, "OR")]):
+                more = self._rows(
+                    "SELECT p.id, p.page, p.section, p.text FROM passages_fts "
+                    "JOIN passages p ON p.id = passages_fts.rowid "
+                    "WHERE passages_fts MATCH ? AND p.isin = ? "
+                    "ORDER BY p.section IS NOT ?, bm25(passages_fts), p.id",
+                    [match, fund.isin, section],
+                )
+                found += [r for r in more if r not in found]
+            # 1. Passages with every word asked for. They beat the guess because two-column PDFs
+            #    often file a passage under the wrong section: exit fees turn up in "holding".
+            # 2. The guessed section, which leads for long questions or another language, where no
+            #    passage has every word.
+            # 3. More of the user's words, then the BM25 order, which sorting keeps for ties.
+            asked = plain_words(query) - plain_words(fund.name)
+
+            def rank(r: sqlite3.Row) -> tuple[bool, bool, bool, int]:
+                n = words_found(asked, r["text"])
+                other = section is not None and r["section"] != section
+                return other, n < len(asked), r["section"] not in guessed, -n
+
+            rows = sorted(found, key=rank)[:limit]
+        elif not section:
             raise CatalogueError("Give a query, a section, or both.")
+        if not rows and guessed:  # no word matches, but the topic is known: give its section
+            rows = self._rows(
+                "SELECT id, page, section, text FROM passages WHERE isin = ? AND section = ? "
+                "ORDER BY id LIMIT ?",
+                [fund.isin, guessed[0], limit],
+            )
         if not rows:
             raise CatalogueError(
                 f"Nothing found. The document is in '{fund.document.language}': write the query in "
@@ -274,7 +366,7 @@ class Catalogue:
             language=fund.document.language,
             document_date=fund.document.date,
             source_url=fund.document.source_url,
-            excerpts=[Excerpt(**dict(r)) for r in rows],
+            excerpts=[Excerpt(page=r["page"], section=r["section"], text=r["text"]) for r in rows],
         )
 
     def info(self) -> CatalogueInfo:
@@ -353,3 +445,45 @@ def _cautions(funds: Sequence[Fund]) -> list[str]:
     if missing:
         out.append(f"No price history for: {', '.join(missing)}.")
     return out
+
+
+UNAVAILABLE = (
+    "The fund catalogue on this computer can't be opened: its file is missing, damaged or from "
+    "another version. No fund data is available, so don't answer from memory. Ask the user to run "
+    "this in the fund-catalogue-mcp folder and then ask again: "
+    "{command}. The app's log for this server has the details."
+)
+BUILD_COMMAND = (
+    r".venv\Scripts\python scripts\build_catalogue.py"
+    if sys.platform == "win32"
+    else ".venv/bin/python scripts/build_catalogue.py"
+)
+
+
+class CatalogueFile:
+    """The catalogue named in the start command, opened when it is first needed.
+
+    GOAL:   a missing file is explained in the chat, instead of "Server disconnected".
+    HOW:    the server starts anyway. While the file can't be opened, each call tries again and
+            answers with the command that builds it; the path and the reason only go to the log.
+    RESULT: once the user has built the file, the next question works without a restart.
+    """
+
+    def __init__(self, path: Path) -> None:
+        self.path = path
+        self.lock = threading.Lock()
+        self.catalogue: Catalogue | None = None
+
+    def open(self) -> Catalogue:
+        with self.lock:
+            if self.catalogue is None:
+                try:
+                    self.catalogue = Catalogue(self.path)
+                except (OSError, RuntimeError, sqlite3.DatabaseError) as e:
+                    log.error("Cannot open the catalogue: %s", e)
+                    raise CatalogueError(UNAVAILABLE.format(command=BUILD_COMMAND)) from None
+            return self.catalogue
+
+    def close(self) -> None:
+        if self.catalogue:
+            self.catalogue.close()
