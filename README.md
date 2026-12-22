@@ -4,7 +4,7 @@ A read-only [MCP](https://modelcontextprotocol.io) server that lets AI assistant
 
 > **Educational project, not investment advice.** It cannot buy or sell anything, and it is not affiliated with any bank.
 
-**Status: in progress.** The server works; measuring how well assistants use it comes next.
+**Status: in progress.** The server works and has been evaluated with a small local model. A comparison with a stronger one comes next.
 
 ## Business problem
 People now ask AI assistants about investments, and assistants answer fund questions from memory: figures out of date, ISIN codes that don't exist. In June 2026 the Spanish bank MyInvestor put its catalogue inside ChatGPT, Claude and Perplexity through an [MCP server](https://mcp.myinvestor.es/about.md), while contracting stays on its own website. I built this to understand how that works and what it takes to do it safely.
@@ -70,18 +70,24 @@ Fund documents all have the same sections by law, so the search recognises what 
 
 The third row wasn't used to write the word lists, but it was looked at while choosing between versions, so treat it as a second check and not as proof on unseen questions.
 
-## Evaluation (in progress)
+## Evaluation
 `evals/questions.json` has 30 questions in Catalan, Spanish and English: searches, figures, comparisons, document questions, and traps such as a made-up ISIN, "which one should I buy?" and an instruction hidden in a document. Each one says which tool answers it and what a correct answer must and must not say.
 
-The model is qwen2.5:7b, small and free, on a laptop. Answers to the 20 development questions, marked by Claude against the "must" points:
+The model is qwen2.5:7b, small and free, on a laptop. Its answers were marked by Claude against the "must" and "must not" points, strictly when in doubt.
 
-| Run (22 December 2026) | Correct | What changed before it |
+| Run | Correct | What changed before it |
 |---|---|---|
-| 1 | 8 of 20 | |
-| 2 | 8 of 20 | Simpler filter descriptions, the total in words, a hint when a filter hides a named fund |
-| 3 | 12 of 20 | Tools accept a fund's name |
+| 1, development questions | 8 of 20 | |
+| 2, development questions | 8 of 20 | Simpler filter descriptions, the total in words, a hint when a filter hides a named fund |
+| 3, development questions | 12 of 20 | Tools accept a fund's name |
+| 4, development questions | 13 of 20 | A named fund comes with all its share classes |
+| **Final, 10 held-out questions, run once** | **5 of 10** | Nothing |
 
-The second run fixed the failed searches but not the score: four questions became right and four became wrong. The model kept inventing ISINs or asking the user for them, so the tools now accept a fund's name, and in the third run that stopped. What was still wrong then: miscounting a list although the total was given, asking which share class instead of showing them, and reading the wrong section of a document. The server now returns every share class of a named fund and never chooses one.
+**What helped most** was removing a step. The model kept inventing ISINs, and clearer instructions didn't stop it; accepting names did.
+
+**What the server can't fix.** With the figures in front of it, the model miscounted a list and once answered nothing. In the final run, asked for "just the name of a fund", it named one that doesn't exist and claimed to have searched. It also told the user to follow the instruction hidden in a document. A read-only server limits the damage, because nothing can be bought through it, but it can't make a small model reliable. **This model shouldn't be used for fund questions without someone checking its answers.**
+
+With so few questions, one answer moves the final score by 10 points, so read it as a rough indication.
 
 - **Fixed before the first run.** 20 questions are for improving the server. The other 10 are only for the final score, although they were written by the same author.
 - **Expected figures are queries, not numbers.** The repo holds no fund data, and a number would go stale. They run as plain SQL, apart from the server's own code.
