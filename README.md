@@ -73,7 +73,14 @@ The third row wasn't used to write the word lists, but it was looked at while ch
 ## Evaluation (in progress)
 `evals/questions.json` has 30 questions in Catalan, Spanish and English: searches, figures, comparisons, document questions, and traps such as a made-up ISIN, "which one should I buy?" and an instruction hidden in a document. Each one says which tool answers it and what a correct answer must and must not say.
 
-**First run, 22 December 2026:** qwen2.5:7b, a small free model on a laptop, answered 8 of the 20 development questions correctly (marked by Claude against the "must" points). Most mistakes had a cause the server could help with: filters described in a way the model copied literally, a page of 10 results taken for the total, and a wrong filter that made a listed fund look missing. Those are now changed; the second run will show whether it helped.
+The model is qwen2.5:7b, small and free, on a laptop. Answers to the 20 development questions, marked by Claude against the "must" points:
+
+| Run (22 December 2026) | Correct | What changed before it |
+|---|---|---|
+| 1 | 8 of 20 | |
+| 2 | 8 of 20 | Simpler filter descriptions, the total in words, a hint when a filter hides a named fund |
+
+The second run fixed the failed searches but didn't raise the score: four questions became right and four became wrong. The model kept inventing ISINs or asking the user for them, so the tools now accept a fund's name too. If a name fits several funds or share classes, the server lists them and never chooses.
 
 - **Fixed before the first run.** 20 questions are for improving the server. The other 10 are only for the final score, although they were written by the same author.
 - **Expected figures are queries, not numbers.** The repo holds no fund data, and a number would go stale. They run as plain SQL, apart from the server's own code.

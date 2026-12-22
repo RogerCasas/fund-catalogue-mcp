@@ -161,6 +161,20 @@ def test_summary_gives_the_total_and_finds_funds_hidden_by_a_filter(catalogue):
     assert catalogue.search(text="inexistente").summary == "No fund matches."
 
 
+def test_a_section_the_document_lacks_gives_its_opening(catalogue):
+    r = catalogue.excerpts(NORDIC, section="purpose", limit=1)
+    assert (r.excerpts[0].page, r.excerpts[0].section) == (1, "product")
+
+
+def test_a_name_works_like_an_isin_only_when_it_is_clear(catalogue):
+    assert catalogue.get("demo bolsa nordica").isin == NORDIC
+    assert catalogue.compare(["Bolsa Nórdica", BOND]).funds[0].isin == NORDIC
+    with pytest.raises(CatalogueError, match="2 funds.*DEMO Renta Fija Corto Plazo: ZZ"):
+        catalogue.get("Renta Fija")  # never picks one by itself
+    with pytest.raises(CatalogueError, match="No fund.*may be different.*Nórdica"):
+        catalogue.get("DEMO Bolsa Nordika")
+
+
 def test_smallest_fall_is_the_lowest(catalogue):
     r = catalogue.compare([BOND, NORDIC])
     fall = next(m for m in r.metrics if m.metric == "worst_fall_pct")

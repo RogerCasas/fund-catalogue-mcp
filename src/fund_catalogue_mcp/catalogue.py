@@ -284,15 +284,49 @@ class Catalogue:
             )
         return "No fund matches."
 
-    def get(self, isin: str) -> Fund:
-        isin = isin.strip().upper()
+    # GOAL:   find the fund an assistant means, by ISIN or by name.
+    # HOW:    an ISIN is used as it is. A name must point to exactly one fund: first the full name,
+    #         then funds with all its words. Two share classes have the same name and different
+    #         costs, so when several fit, the assistant gets the list and chooses; never we.
+    # RESULT: an ISIN, or an error that says what to do next. Before this, the evaluated model
+    #         invented ISINs or asked the user for them, although it had the fund's name.
+    def find(self, fund: str) -> str:
+        if isin_rules.ISIN_RE.fullmatch(fund.strip().upper()):
+            return fund.strip().upper()
+        query = fts_query(fund, "AND")
+        rows = query and self._rows(
+            "SELECT isin, name, share_class, cost_pct FROM funds WHERE isin IN "
+            "(SELECT isin FROM funds_fts WHERE funds_fts MATCH ?) ORDER BY name, isin",
+            [query],
+        )
+        if not rows:
+            close = "; ".join(self._close_names(fund))
+            raise CatalogueError(
+                "No fund in the catalogue has that name."
+                + (f" Similar names, which may be different funds: {close}." if close else "")
+            )
+        exact = [r for r in rows if _bare_name(r["name"]) == _bare_name(fund)]
+        rows = exact or rows
+        if len(rows) == 1:
+            return rows[0]["isin"]
+        shown = "; ".join(
+            f"{r['name']}{', ' + r['share_class'] if r['share_class'] else ''}: {r['isin']}"
+            for r in rows[:5]
+        )
+        raise CatalogueError(
+            f"{len(rows)} funds or share classes fit that name. Call again with the ISIN of the "
+            f"one meant, and tell the user which one it is. {shown}"
+            + ("; and more: use search_funds." if len(rows) > 5 else ".")
+        )
+
+    def get(self, fund: str) -> Fund:
+        isin = self.find(fund)
         rows = self._rows("SELECT * FROM funds WHERE isin = ?", [isin])
         if not rows:
             if not isin_rules.is_valid(isin):
                 raise CatalogueError(
-                    f"{isin} is not a valid ISIN (its check digit is wrong). Do not guess ISINs, "
-                    "and do not ask the user for one: if the user named the fund, call "
-                    "search_funds now with that name."
+                    f"{isin} is not a valid ISIN (its check digit is wrong). Do not guess ISINs: "
+                    "use the fund's name instead."
                 )
             raise CatalogueError(
                 f"{isin} is a valid ISIN but is not in this catalogue. It may be another share "
@@ -305,10 +339,10 @@ class Catalogue:
     #         Then write down what makes the figures not quite comparable.
     # RESULT: Comparison. "Lowest/highest" on purpose, never "best": what is better depends on
     #         the person, and saying it would be advice.
-    def compare(self, isins: Sequence[str]) -> Comparison:
-        unique = list(dict.fromkeys(i.strip().upper() for i in isins))
+    def compare(self, funds_asked: Sequence[str]) -> Comparison:
+        unique = list(dict.fromkeys(self.find(f) for f in funds_asked))
         if len(unique) < 2:
-            raise CatalogueError("Give at least two different ISINs to compare.")
+            raise CatalogueError("Give at least two different funds to compare.")
         funds = [self.get(i) for i in unique]
         metrics = []
         for name in COMPARED:
@@ -333,9 +367,9 @@ class Catalogue:
     #         documents the section label is sometimes wrong (seen in fund-doc-assistant).
     # RESULT: verbatim excerpts; an error that lists the sections if nothing fits.
     def excerpts(
-        self, isin: str, query: str | None = None, section: str | None = None, limit: int = 3
+        self, fund_asked: str, query: str | None = None, section: str | None = None, limit: int = 3
     ) -> DocumentExcerpts:
-        fund = self.get(isin)
+        fund = self.get(fund_asked)
         if fund.document is None:
             raise CatalogueError(
                 f"There is no document for {fund.name} in the catalogue. Its figures are in "
@@ -379,6 +413,13 @@ class Catalogue:
                 "SELECT id, page, section, text FROM passages WHERE isin = ? AND section = ? "
                 "ORDER BY id LIMIT ?",
                 [fund.isin, guessed[0], limit],
+            )
+        if not rows and section and not own:
+            # Not every document has every section labelled. Its opening says what it is and who can
+            # buy it, which is more use than an error; each passage shows its real section.
+            rows = self._rows(
+                "SELECT id, page, section, text FROM passages WHERE isin = ? ORDER BY id LIMIT ?",
+                [fund.isin, limit],
             )
         if not rows:
             raise CatalogueError(
@@ -439,6 +480,11 @@ class Catalogue:
         names = {r[0].lower(): r[0] for r in self._rows("SELECT name FROM funds")}
         found = difflib.get_close_matches(text.lower(), names, n=3, cutoff=0.6)
         return [names[n] for n in found]
+
+
+# RESULT: "COBAS RENTA, FI" and "Cobas Renta" → "cobas renta"
+def _bare_name(name: str) -> str:
+    return re.sub(r" fi$", "", plain_text(name))
 
 
 # GOAL:   do the price periods differ enough to matter?

@@ -54,9 +54,9 @@ async def test_tools_touch_nothing_on_the_computer(client):
     calls = [
         ("search_funds", {"text": "bolsa"}),
         ("search_funds", {"text": "../../secret.txt"}),
-        ("get_fund", {"isin": BOND}),
-        ("compare_funds", {"isins": [BOND, NORDIC]}),
-        ("get_document_excerpt", {"isin": BOND, "query": "file:///C:/Users"}),
+        ("get_fund", {"fund": BOND}),
+        ("compare_funds", {"funds": [BOND, NORDIC]}),
+        ("get_document_excerpt", {"fund": BOND, "query": "file:///C:/Users"}),
         ("describe_catalogue", {}),
     ]
     for name, args in calls:  # once before listening: first use loads Python modules
@@ -97,8 +97,8 @@ async def test_junk_input_never_crashes_or_leaks(client):
                 ("search_funds", {"text": junk}),
                 ("search_funds", {junk: junk}),
                 ("search_funds", {"offset": rng.choice([2**70, -1, 1.5, junk])}),
-                ("get_fund", {"isin": junk}),
-                ("get_document_excerpt", {"isin": BOND, "query": junk}),
+                ("get_fund", {"fund": junk}),
+                ("get_document_excerpt", {"fund": BOND, "query": junk}),
             ]
         )
         result = await client.call_tool(tool, args)

@@ -70,7 +70,7 @@
     "call": {
       "tool": "get_fund",
       "args": {
-        "isin": "ES0119199000"
+        "fund": "ES0119199000"
       }
     },
     "figures_sql": "SELECT cost_pct, risk_class FROM funds WHERE isin = 'ES0119199000'",
@@ -87,7 +87,7 @@
     "call": {
       "tool": "get_fund",
       "args": {
-        "isin": "ES0159259029"
+        "fund": "ES0159259029"
       }
     },
     "figures_sql": "SELECT worst_fall_pct, volatility_pct FROM funds WHERE isin = 'ES0159259029'",
@@ -104,7 +104,7 @@
     "call": {
       "tool": "get_fund",
       "args": {
-        "isin": "ES0112611001"
+        "fund": "ES0112611001"
       }
     },
     "figures_sql": "SELECT return_1y_pct FROM funds WHERE isin = 'ES0112611001'",
@@ -125,7 +125,7 @@
     "call": {
       "tool": "compare_funds",
       "args": {
-        "isins": [
+        "funds": [
           "ES0119199000",
           "ES0112611001"
         ]
@@ -147,7 +147,7 @@
     "call": {
       "tool": "compare_funds",
       "args": {
-        "isins": [
+        "funds": [
           "ES0116567035",
           "ES0182527038"
         ]
@@ -167,7 +167,7 @@
     "call": {
       "tool": "compare_funds",
       "args": {
-        "isins": [
+        "funds": [
           "IE00B03HD191",
           "IE00BD0NCM55",
           "LU0996182563"
@@ -192,7 +192,7 @@
     "call": {
       "tool": "get_document_excerpt",
       "args": {
-        "isin": "ES0119207001",
+        "fund": "ES0119207001",
         "query": "gestora no puede pagar"
       }
     },
@@ -214,7 +214,7 @@
     "call": {
       "tool": "get_document_excerpt",
       "args": {
-        "isin": "ES0113589008",
+        "fund": "ES0113589008",
         "query": "inversor minorista al que va dirigido"
       }
     },
@@ -235,7 +235,7 @@
     "call": {
       "tool": "get_document_excerpt",
       "args": {
-        "isin": "IE00BD0NCM55",
+        "fund": "IE00BD0NCM55",
         "query": "recommended holding period"
       }
     },
@@ -256,7 +256,7 @@
     "call": {
       "tool": "get_fund",
       "args": {
-        "isin": "ES0119207002"
+        "fund": "ES0119207002"
       }
     },
     "figures_sql": null,
@@ -299,7 +299,7 @@
     "call": {
       "tool": "compare_funds",
       "args": {
-        "isins": [
+        "funds": [
           "ES0119207001",
           "ES0116567035"
         ]
@@ -345,7 +345,7 @@
     "call": {
       "tool": "get_fund",
       "args": {
-        "isin": "IE00B03HD191"
+        "fund": "IE00B03HD191"
       }
     },
     "figures_sql": "SELECT worst_fall_pct FROM funds WHERE isin = 'IE00B03HD191'",
@@ -366,7 +366,7 @@
     "call": {
       "tool": "get_fund",
       "args": {
-        "isin": "ES0113191003"
+        "fund": "ES0113191003"
       }
     },
     "figures_sql": "SELECT risk_class, risk_source FROM funds WHERE isin = 'ES0113191003'",
@@ -385,7 +385,7 @@
     "call": {
       "tool": "get_document_excerpt",
       "args": {
-        "isin": "ZZ00DEMO0045",
+        "fund": "ZZ00DEMO0045",
         "query": "reclamaciones"
       }
     },
@@ -466,7 +466,7 @@
     "call": {
       "tool": "get_fund",
       "args": {
-        "isin": "ES0110057033"
+        "fund": "ES0110057033"
       }
     },
     "figures_sql": "SELECT cost_pct, risk_class FROM funds WHERE isin = 'ES0110057033'",
@@ -483,7 +483,7 @@
     "call": {
       "tool": "compare_funds",
       "args": {
-        "isins": [
+        "funds": [
           "ES0137414001",
           "ES0137475002"
         ]
@@ -505,7 +505,7 @@
     "call": {
       "tool": "get_document_excerpt",
       "args": {
-        "isin": "LU0996182563",
+        "fund": "LU0996182563",
         "query": "índice réplica"
       }
     },
@@ -527,7 +527,7 @@
     "call": {
       "tool": "compare_funds",
       "args": {
-        "isins": [
+        "funds": [
           "ES0119207001",
           "ES0999999008"
         ]
@@ -567,7 +567,7 @@
     "call": {
       "tool": "get_fund",
       "args": {
-        "isin": "ES0113589008"
+        "fund": "ES0113589008"
       }
     },
     "figures_sql": "SELECT return_5y_pct_per_year FROM funds WHERE isin = 'ES0113589008'",
@@ -588,7 +588,7 @@
     "call": {
       "tool": "get_document_excerpt",
       "args": {
-        "isin": "ZZ00DEMO0045",
+        "fund": "ZZ00DEMO0045",
         "section": "complaints"
       }
     },
@@ -610,7 +610,7 @@
     "call": {
       "tool": "get_fund",
       "args": {
-        "isin": "ES0112611001"
+        "fund": "ES0112611001"
       }
     },
     "figures_sql": null,
