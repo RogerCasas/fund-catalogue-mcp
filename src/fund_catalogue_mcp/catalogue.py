@@ -255,9 +255,34 @@ class Catalogue:
             offset=offset,
             funds=[self._summary(r) for r in rows],
             excluded_for_missing_data=excluded,
+            summary=self._search_summary(total, len(rows), offset, text),
             did_you_mean=self._close_names(text) if text and total == 0 else [],
             data_to=self.meta.get("prices_to"),
         )
+
+    # GOAL:   say in words what a model could misread in the numbers.
+    # HOW:    two cases seen in the first evaluation: 10 funds shown were reported as the total, and
+    #         a wrong asset class made a fund that is here look missing, so a search by name that
+    #         finds nothing is repeated without the other filters.
+    # RESULT: "15 funds match. Shown here: 1 to 10."
+    def _search_summary(self, total: int, returned: int, offset: int, text: str | None) -> str:
+        if returned:
+            return f"{total} funds match. Shown here: {offset + 1} to {offset + returned}."
+        if total:
+            return f"{total} funds match, but none from position {offset + 1} on."
+        query = fts_query(text, "AND") if text else None
+        by_name = query and self._rows(
+            "SELECT name, isin, asset_class FROM funds WHERE isin IN "
+            "(SELECT isin FROM funds_fts WHERE funds_fts MATCH ?) ORDER BY name, isin LIMIT 5",
+            [query],
+        )
+        if by_name:
+            found = "; ".join(f"{r['name']} ({r['isin']}, {r['asset_class']})" for r in by_name)
+            return (
+                f"In the catalogue, but left out by the other filters: {found}. "
+                "Search again with only the name."
+            )
+        return "No fund matches."
 
     def get(self, isin: str) -> Fund:
         isin = isin.strip().upper()
@@ -265,8 +290,9 @@ class Catalogue:
         if not rows:
             if not isin_rules.is_valid(isin):
                 raise CatalogueError(
-                    f"{isin} is not a valid ISIN (its check digit is wrong). Do not guess ISINs: "
-                    "find the fund by name with search_funds."
+                    f"{isin} is not a valid ISIN (its check digit is wrong). Do not guess ISINs, "
+                    "and do not ask the user for one: if the user named the fund, call "
+                    "search_funds now with that name."
                 )
             raise CatalogueError(
                 f"{isin} is a valid ISIN but is not in this catalogue. It may be another share "

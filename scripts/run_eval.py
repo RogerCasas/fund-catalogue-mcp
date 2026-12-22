@@ -155,6 +155,8 @@ def report(model: str, results: list[dict[str, Any]]) -> str:
 
 async def run(questions: list[dict[str, Any]], paths: dict[str, Path], chat: Chat, args) -> None:
     out = args.out / f"{re.sub(r'[^A-Za-z0-9.-]', '_', args.model)}-{args.split}"
+    # The start time keeps earlier runs, to compare before and after a change.
+    out = out.with_name(f"{out.name}-{time.strftime('%Y%m%d-%H%M')}")
     out.parent.mkdir(parents=True, exist_ok=True)
     results = []
     for q in questions:

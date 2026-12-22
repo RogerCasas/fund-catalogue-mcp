@@ -87,13 +87,14 @@ class Fund(FundSummary):
 
 
 class SearchResult(BaseModel):
-    total_matches: int
+    total_matches: int = Field(description="All the funds that match, also those not shown")
     returned: int
     offset: int
     funds: list[FundSummary]
     excluded_for_missing_data: int = Field(
         0, description="Funds that met the other filters but lack a figure being filtered on"
     )
+    summary: str = Field(description="How many funds match, in words")
     did_you_mean: list[str] = Field(default_factory=list, description="Close names, if no match")
     data_to: str | None = None
     notice: str = NOTICE
