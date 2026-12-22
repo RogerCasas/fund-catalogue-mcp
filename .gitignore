@@ -1,0 +1,14 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+
+.env
+
+# The real catalogue is built locally from CNMV data and fund documents, never committed (README)
+data/
