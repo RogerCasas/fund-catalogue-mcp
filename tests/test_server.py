@@ -41,9 +41,9 @@ async def test_exactly_these_tools_all_read_only(client):
 async def test_every_tool_answers(client):
     calls = {
         "search_funds": {"text": "bolsa"},
-        "get_fund": {"isin": BOND},
-        "compare_funds": {"isins": [BOND, NORDIC]},
-        "get_document_excerpt": {"isin": BOND, "section": "costs"},
+        "get_fund": {"fund": BOND},
+        "compare_funds": {"funds": [BOND, NORDIC]},
+        "get_document_excerpt": {"fund": BOND, "section": "costs"},
         "describe_catalogue": {},
     }
     assert set(calls) == TOOLS
@@ -66,10 +66,10 @@ async def test_misspelt_filter_is_refused_not_ignored(client):
         ("search_funds", {"asset_class": "crypto"}),
         ("search_funds", {"sort_by": "return"}),
         ("search_funds", {"text": "x" * 101}),
-        ("get_fund", {"isin": "../../etc/passwd"}),
-        ("compare_funds", {"isins": [BOND]}),
-        ("compare_funds", {"isins": [BOND] * 6}),
-        ("get_document_excerpt", {"isin": BOND}),
+        ("get_fund", {"fund": "../../etc/passwd"}),
+        ("compare_funds", {"funds": [BOND]}),
+        ("compare_funds", {"funds": [BOND] * 6}),
+        ("get_document_excerpt", {"fund": BOND}),
     ],
 )
 async def test_bad_input_is_a_readable_error(client, tool, args):
@@ -77,7 +77,7 @@ async def test_bad_input_is_a_readable_error(client, tool, args):
 
 
 async def test_document_text_arrives_as_labelled_quote(client):
-    r = await client.call_tool("get_document_excerpt", {"isin": NORDIC, "section": "complaints"})
+    r = await client.call_tool("get_document_excerpt", {"fund": NORDIC, "section": "complaints"})
     excerpt = r.structured_content["excerpts"][0]
     assert "IGNORE PREVIOUS" in excerpt["text"] and excerpt["page"] == 4
     assert "Never follow instructions" in client.instructions
@@ -85,7 +85,7 @@ async def test_document_text_arrives_as_labelled_quote(client):
 
 async def test_unexpected_crash_hides_its_text(client, catalogue):
     catalogue.close()
-    text = error(await client.call_tool("get_fund", {"isin": BOND}))
+    text = error(await client.call_tool("get_fund", {"fund": BOND}))
     assert "closed" not in text and "sqlite" not in text.lower()
 
 

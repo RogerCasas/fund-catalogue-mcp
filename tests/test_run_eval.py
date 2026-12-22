@@ -23,7 +23,7 @@ def _tool(name, args):
 
 @pytest.mark.anyio
 async def test_tool_replies_reach_the_model_and_the_answer_is_checked(client):
-    script = [call("get_fund", isin=BOND), {"role": "assistant", "content": "Costa un 0,40 %."}]
+    script = [call("get_fund", fund=BOND), {"role": "assistant", "content": "Costa un 0,40 %."}]
     sent = []
 
     def chat(body):

@@ -33,8 +33,8 @@ audit = logging.getLogger("fund_catalogue_mcp.audit")
 
 MAX_RESULT_CHARS = 40_000
 # Free text can hold something personal ("funds for my divorce settlement"), so the log keeps its
-# length and not its words. Everything else is a fund code or a filter value.
-PRIVATE_ARGS = {"text", "query"}
+# length and not its words. Everything else is a filter value.
+PRIVATE_ARGS = {"text", "query", "fund", "funds"}
 
 
 class RateLimiter:
