@@ -154,6 +154,13 @@ def test_every_word_asked_for_beats_the_guessed_section():
     assert guess_sections("clientes ING") == []
 
 
+def test_summary_gives_the_total_and_finds_funds_hidden_by_a_filter(catalogue):
+    assert catalogue.search(limit=3).summary == "8 funds match. Shown here: 1 to 3."
+    hidden = catalogue.search(text="Bolsa Nórdica", asset_class="bond")
+    assert hidden.total_matches == 0 and NORDIC in hidden.summary and "equity" in hidden.summary
+    assert catalogue.search(text="inexistente").summary == "No fund matches."
+
+
 def test_smallest_fall_is_the_lowest(catalogue):
     r = catalogue.compare([BOND, NORDIC])
     fall = next(m for m in r.metrics if m.metric == "worst_fall_pct")

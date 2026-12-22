@@ -126,3 +126,16 @@ async def test_real_process_over_stdio(mode):
     async with Client(server, mode=mode) as c:
         r = await c.call_tool("describe_catalogue", {})
         assert r.structured_content["is_demo"] is True
+
+
+@pytest.mark.anyio
+async def test_filters_are_described_simply_and_still_optional(client):
+    for tool in (await client.list_tools()).tools:
+        assert "anyOf" not in str(tool.input_schema), tool.name
+        if tool.name == "search_funds":
+            assert "required" not in tool.input_schema
+            assert tool.input_schema["properties"]["max_risk_class"]["maximum"] == 7
+    empty = await client.call_tool("search_funds", {"asset_class": None, "max_risk_class": None})
+    assert not empty.is_error
+    wrong = await client.call_tool("search_funds", {"max_risk_class": 9})
+    assert wrong.is_error  # the limits are still checked
