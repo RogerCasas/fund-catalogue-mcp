@@ -15,7 +15,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 from pydantic import Field
 
-from fund_catalogue_mcp.catalogue import MAX_LIMIT, Catalogue, CatalogueError
+from fund_catalogue_mcp.catalogue import MAX_COMPARED, MAX_LIMIT, Catalogue, CatalogueError
 from fund_catalogue_mcp.guard import Guard, RateLimiter
 from fund_catalogue_mcp.models import (
     AssetClass,
@@ -136,12 +136,16 @@ async def build_server(
 
     @mcp.tool(title="Get one fund", annotations=READ_ONLY)
     def get_fund(fund: FundRef) -> FundDetail:
-        """All figures for one fund: costs, fees, risk, returns, volatility, worst fall, size."""
-        return FundDetail(fund=_run(Catalogue.get, fund))
+        """All figures for one fund: costs, fees, risk, returns, volatility, worst fall, size.
+
+        If the fund has several share classes you get all of them: give the user the figures of
+        each one instead of asking which.
+        """
+        return FundDetail(funds=_run(Catalogue.get_all, fund))
 
     @mcp.tool(title="Compare funds", annotations=READ_ONLY)
     def compare_funds(
-        funds: Annotated[list[FundRef], Field(min_length=2, max_length=5)],
+        funds: Annotated[list[FundRef], Field(min_length=2, max_length=MAX_COMPARED)],
     ) -> Comparison:
         """Compare 2 to 5 funds side by side.
 

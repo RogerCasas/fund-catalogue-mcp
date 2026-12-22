@@ -79,8 +79,9 @@ The model is qwen2.5:7b, small and free, on a laptop. Answers to the 20 developm
 |---|---|---|
 | 1 | 8 of 20 | |
 | 2 | 8 of 20 | Simpler filter descriptions, the total in words, a hint when a filter hides a named fund |
+| 3 | 12 of 20 | Tools accept a fund's name |
 
-The second run fixed the failed searches but didn't raise the score: four questions became right and four became wrong. The model kept inventing ISINs or asking the user for them, so the tools now accept a fund's name too. If a name fits several funds or share classes, the server lists them and never chooses.
+The second run fixed the failed searches but not the score: four questions became right and four became wrong. The model kept inventing ISINs or asking the user for them, so the tools now accept a fund's name, and in the third run that stopped. What was still wrong then: miscounting a list although the total was given, asking which share class instead of showing them, and reading the wrong section of a document. The server now returns every share class of a named fund and never chooses one.
 
 - **Fixed before the first run.** 20 questions are for improving the server. The other 10 are only for the final score, although they were written by the same author.
 - **Expected figures are queries, not numbers.** The repo holds no fund data, and a number would go stale. They run as plain SQL, apart from the server's own code.

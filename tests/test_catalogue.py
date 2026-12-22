@@ -12,8 +12,8 @@ from fund_catalogue_mcp.catalogue import (
     plain_words,
     words_found,
 )
-from fund_catalogue_mcp.demo import demo_isin, write_demo
-from fund_catalogue_mcp.schema import clean
+from fund_catalogue_mcp.demo import demo_funds, demo_isin, demo_passages, write_demo
+from fund_catalogue_mcp.schema import clean, write_catalogue
 
 BOND, BOND_SHORT, NORDIC, NO_PRICES = demo_isin(2), demo_isin(3), demo_isin(4), demo_isin(7)
 
@@ -167,12 +167,35 @@ def test_a_section_the_document_lacks_gives_its_opening(catalogue):
 
 
 def test_a_name_works_like_an_isin_only_when_it_is_clear(catalogue):
-    assert catalogue.get("demo bolsa nordica").isin == NORDIC
+    assert catalogue.find("demo bolsa nordica") == [NORDIC]
     assert catalogue.compare(["Bolsa Nórdica", BOND]).funds[0].isin == NORDIC
     with pytest.raises(CatalogueError, match="2 funds.*DEMO Renta Fija Corto Plazo: ZZ"):
-        catalogue.get("Renta Fija")  # never picks one by itself
+        catalogue.find("Renta Fija")  # never picks one by itself
     with pytest.raises(CatalogueError, match="No fund.*may be different.*Nórdica"):
-        catalogue.get("DEMO Bolsa Nordika")
+        catalogue.find("DEMO Bolsa Nordika")
+
+
+def test_every_share_class_is_given_and_none_chosen(tmp_path):
+    funds = demo_funds()
+    funds[0] |= {"name": "DEMO Dos Clases, FI", "share_class": "A", "cost_pct": 0.2}
+    funds[4] |= {"name": "DEMO Dos Clases, FI", "share_class": "B", "cost_pct": 0.9}
+    path = tmp_path / "c.sqlite"
+    write_catalogue(path, funds, demo_passages(), {"demo": "1"})
+    cat = Catalogue(path)
+    try:
+        assert [(f.share_class, f.cost_pct) for f in cat.get_all("Dos Clases")] == [
+            ("A", 0.2),
+            ("B", 0.9),
+        ]
+        compared = cat.compare(["Dos Clases", "Bolsa Nórdica"])
+        assert len(compared.funds) == 3 and "share class of Dos Clases" in compared.cautions[-1]
+    finally:
+        cat.close()
+
+
+def test_limits_that_leave_nothing_say_how_far_off_they_are(catalogue):
+    r = catalogue.search(asset_class="money_market", max_cost_pct=0.1)
+    assert r.summary == "No fund matches. Without the limits, the lowest cost_pct is 0.2."
 
 
 def test_smallest_fall_is_the_lowest(catalogue):
