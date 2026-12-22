@@ -64,11 +64,11 @@ Fund documents all have the same sections by law, so the search recognises what 
 
 | | Before | After |
 |---|---|---|
-| 24 short questions I wrote, asked about every document: the first passage is from the right section | 43 % | 88 % |
+| 24 short questions written for this, asked about every document: the first passage is from the right section | 43 % | 88 % |
 | Seven of those: the first passage has the words the answer needs | 145 of 168 | 155 of 168 |
 | 27 checks with questions from an earlier project: the first passage is from the right section | 22 % | 81 % |
 
-The third row wasn't used to write the word lists, but I did look at it while choosing between versions, so treat it as a second check and not as proof on unseen questions.
+The third row wasn't used to write the word lists, but it was looked at while choosing between versions, so treat it as a second check and not as proof on unseen questions.
 
 ## Security
 What the server can reach on your computer, what could still go wrong, and how it is tested: [SECURITY.md](SECURITY.md).
