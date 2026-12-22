@@ -1,0 +1,30 @@
+# On every push and pull request: lint, format check and tests, on Linux and on Windows.
+# Windows matters here: the server runs on the user's own computer, and process pipes and
+# open-file rules differ there. No real fund data is needed; tests use the made-up catalogue.
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -e ".[dev]"
+      - run: ruff check .
+      - run: ruff format --check .
+      - run: pytest -q
