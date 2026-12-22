@@ -75,6 +75,7 @@ The third row wasn't used to write the word lists, but it was looked at while ch
 
 - **Fixed before the first run.** 20 questions are for improving the server. The other 10 are only for the final score, although they were written by the same author.
 - **Expected figures are queries, not numbers.** The repo holds no fund data, and a number would go stale. They run as plain SQL, apart from the server's own code.
+- `python scripts/run_eval.py` asks the 20 development questions to a free local model through [Ollama](https://ollama.com) (`ollama pull qwen2.5:7b`). It checks the tool and the figures automatically, and writes a page with each answer next to its "must" and "must not" points for a person to tick. Answers stay in `data/`, outside the repo.
 - `python scripts/show_expected.py` prints every question with its expected answer and checks that the server really can provide it.
 
 ## Security
