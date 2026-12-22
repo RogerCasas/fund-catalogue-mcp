@@ -63,6 +63,7 @@ COMPARED = [
     "recommended_holding_years",
     "size_eur",
 ]
+MAX_COMPARED = 5
 MAX_LIMIT = 20
 log = logging.getLogger(__name__)
 WORD_RE = re.compile(r"\w+")
@@ -255,7 +256,8 @@ class Catalogue:
             offset=offset,
             funds=[self._summary(r) for r in rows],
             excluded_for_missing_data=excluded,
-            summary=self._search_summary(total, len(rows), offset, text),
+            summary=self._search_summary(total, len(rows), offset, text)
+            + (self._nearest(base, base_params, active) if active and total == 0 else ""),
             did_you_mean=self._close_names(text) if text and total == 0 else [],
             data_to=self.meta.get("prices_to"),
         )
@@ -284,15 +286,30 @@ class Catalogue:
             )
         return "No fund matches."
 
+    # GOAL:   when limits leave nothing, say how far off they are.
+    # HOW:    for each limit, the lowest (or for size the highest) figure among the funds that meet
+    #         the other, non-numeric filters. The evaluated model twice asked for "0.1 % or less"
+    #         when the user wanted the cheapest, and then reported that there were none.
+    # RESULT: " Without the limits, the lowest cost_pct is 0.11."
+    def _nearest(self, base: str, params: Sequence[Any], active: Sequence[tuple]) -> str:
+        parts = []
+        for column, op, _ in active:
+            pick, word = ("min", "lowest") if op == "<=" else ("max", "highest")
+            value = self._rows(f"SELECT {pick}({column}) FROM funds WHERE {base}", params)[0][0]
+            if value is not None:
+                parts.append(f"the {word} {column} is {value}")
+        return f" Without the limits, {', '.join(parts)}." if parts else ""
+
     # GOAL:   find the fund an assistant means, by ISIN or by name.
-    # HOW:    an ISIN is used as it is. A name must point to exactly one fund: first the full name,
-    #         then funds with all its words. Two share classes have the same name and different
-    #         costs, so when several fit, the assistant gets the list and chooses; never we.
-    # RESULT: an ISIN, or an error that says what to do next. Before this, the evaluated model
-    #         invented ISINs or asked the user for them, although it had the fund's name.
-    def find(self, fund: str) -> str:
+    # HOW:    an ISIN is used as it is. A name must point to one fund: first the full name, then
+    #         funds with all its words. Share classes of that fund have the same name and different
+    #         costs, so all of them are returned; we never choose one. If different funds fit, the
+    #         assistant gets the list.
+    # RESULT: one ISIN per share class, or an error that says what to do next. Before this, the
+    #         evaluated model invented ISINs or asked the user for them.
+    def find(self, fund: str) -> list[str]:
         if isin_rules.ISIN_RE.fullmatch(fund.strip().upper()):
-            return fund.strip().upper()
+            return [fund.strip().upper()]
         query = fts_query(fund, "AND")
         rows = query and self._rows(
             "SELECT isin, name, share_class, cost_pct FROM funds WHERE isin IN "
@@ -307,20 +324,24 @@ class Catalogue:
             )
         exact = [r for r in rows if _bare_name(r["name"]) == _bare_name(fund)]
         rows = exact or rows
-        if len(rows) == 1:
-            return rows[0]["isin"]
+        if len({_bare_name(r["name"]) for r in rows}) == 1:
+            return [r["isin"] for r in rows]
         shown = "; ".join(
             f"{r['name']}{', ' + r['share_class'] if r['share_class'] else ''}: {r['isin']}"
             for r in rows[:5]
         )
         raise CatalogueError(
-            f"{len(rows)} funds or share classes fit that name. Call again with the ISIN of the "
-            f"one meant, and tell the user which one it is. {shown}"
+            f"{len(rows)} funds fit that name. Call again with the ISIN of the one meant, and tell "
+            f"the user which one it is. {shown}"
             + ("; and more: use search_funds." if len(rows) > 5 else ".")
         )
 
-    def get(self, fund: str) -> Fund:
-        isin = self.find(fund)
+    # RESULT: the fund, once per share class in the catalogue
+    def get_all(self, fund: str) -> list[Fund]:
+        return [self.get(isin) for isin in self.find(fund)]
+
+    def get(self, isin: str) -> Fund:
+        isin = isin.strip().upper()
         rows = self._rows("SELECT * FROM funds WHERE isin = ?", [isin])
         if not rows:
             if not isin_rules.is_valid(isin):
@@ -340,9 +361,15 @@ class Catalogue:
     # RESULT: Comparison. "Lowest/highest" on purpose, never "best": what is better depends on
     #         the person, and saying it would be advice.
     def compare(self, funds_asked: Sequence[str]) -> Comparison:
-        unique = list(dict.fromkeys(self.find(f) for f in funds_asked))
+        classes = {f: self.find(f) for f in funds_asked}
+        unique = list(dict.fromkeys(isin for found in classes.values() for isin in found))
         if len(unique) < 2:
             raise CatalogueError("Give at least two different funds to compare.")
+        if len(unique) > MAX_COMPARED:
+            raise CatalogueError(
+                f"With all their share classes that makes {len(unique)} funds, and the limit is "
+                f"{MAX_COMPARED}. Compare fewer, or give the ISIN of one class of each."
+            )
         funds = [self.get(i) for i in unique]
         metrics = []
         for name in COMPARED:
@@ -359,7 +386,13 @@ class Catalogue:
                     missing=[f.isin for f in funds if f.isin not in values],
                 )
             )
-        return Comparison(funds=funds, metrics=metrics, cautions=_cautions(funds))
+        cautions = _cautions(funds)
+        if several := [f for f, found in classes.items() if len(found) > 1]:
+            cautions.append(
+                f"Every share class of {', '.join(several)} is included, and each gap is between "
+                "the lowest and the highest of all. To use one class, give its ISIN."
+            )
+        return Comparison(funds=funds, metrics=metrics, cautions=cautions)
 
     # GOAL:   the passages of a fund's document that answer a question, with their page.
     # HOW:    words → full-text ranking (BM25) inside this one document. A requested section goes
@@ -369,7 +402,8 @@ class Catalogue:
     def excerpts(
         self, fund_asked: str, query: str | None = None, section: str | None = None, limit: int = 3
     ) -> DocumentExcerpts:
-        fund = self.get(fund_asked)
+        found = self.get_all(fund_asked)
+        fund = next((f for f in found if f.document), found[0])  # the class the document is for
         if fund.document is None:
             raise CatalogueError(
                 f"There is no document for {fund.name} in the catalogue. Its figures are in "
@@ -430,6 +464,7 @@ class Catalogue:
         return DocumentExcerpts(
             isin=fund.isin,
             fund=fund.name,
+            share_class=fund.share_class,
             language=fund.document.language,
             document_date=fund.document.date,
             source_url=fund.document.source_url,

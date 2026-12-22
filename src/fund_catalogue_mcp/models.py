@@ -101,7 +101,9 @@ class SearchResult(BaseModel):
 
 
 class FundDetail(BaseModel):
-    fund: Fund
+    funds: list[Fund] = Field(
+        description="One entry per share class of the fund, if it has several"
+    )
     notice: str = NOTICE
 
 
@@ -129,6 +131,7 @@ class Excerpt(BaseModel):
 class DocumentExcerpts(BaseModel):
     isin: str
     fund: str
+    share_class: str | None = None
     document_type: str = "Key information document (KID)"
     language: str
     document_date: str | None = None
