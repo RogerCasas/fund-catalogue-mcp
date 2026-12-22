@@ -7,13 +7,13 @@ may be printed to stdout: messages and logs go to stderr.
 
 import argparse
 import asyncio
+import contextlib
 import logging
-import sqlite3
 import sys
 import tempfile
 from pathlib import Path
 
-from fund_catalogue_mcp.catalogue import Catalogue
+from fund_catalogue_mcp.catalogue import CatalogueError, CatalogueFile
 from fund_catalogue_mcp.demo import write_demo
 from fund_catalogue_mcp.server import build_server
 
@@ -31,13 +31,11 @@ def main() -> int:
 
     with tempfile.TemporaryDirectory() as tmp:
         path = write_demo(Path(tmp) / "demo.sqlite") if args.demo else args.catalogue
+        catalogue = CatalogueFile(path)
+        with contextlib.suppress(CatalogueError):  # logged; the assistant hears it when it asks
+            catalogue.open()
         try:
-            catalogue = Catalogue(path)
-        except (FileNotFoundError, RuntimeError, sqlite3.DatabaseError) as e:
-            print(f"Cannot open the catalogue: {e}", file=sys.stderr)
-            return 1
-        try:
-            asyncio.run(build_server(catalogue, per_minute=args.calls_per_minute)).run("stdio")
+            asyncio.run(build_server(catalogue.open, per_minute=args.calls_per_minute)).run("stdio")
         finally:
             catalogue.close()  # Windows can't delete the demo file while it is open
     return 0

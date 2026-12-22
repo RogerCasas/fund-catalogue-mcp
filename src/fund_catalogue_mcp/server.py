@@ -7,6 +7,7 @@ PLAN
   writes, so no wording in a conversation can make this server do it.
 """
 
+from collections.abc import Callable
 from typing import Annotated
 
 from mcp.server import MCPServer
@@ -44,8 +45,17 @@ READ_ONLY = ToolAnnotations(read_only_hint=True, open_world_hint=False)
 
 
 async def build_server(
-    catalogue: Catalogue, per_minute: float = 60, burst: int = 20
+    open_catalogue: Callable[[], Catalogue], per_minute: float = 60, burst: int = 20
 ) -> MCPServer[None]:
+    # GOAL:   let the assistant read the errors it can fix, and nothing else.
+    # HOW:    CatalogueError → ToolError (its message is shown). Any other exception stays as it
+    #         is: the SDK hides its text from the client and logs the traceback.
+    def _run(method, *args, **kwargs):
+        try:
+            return method(open_catalogue(), *args, **kwargs)
+        except CatalogueError as e:
+            raise ToolError(str(e)) from e
+
     guard = Guard(RateLimiter(per_minute, burst))
     # log_level=None: __main__ configures logging, so it always goes to stderr.
     mcp: MCPServer[None] = MCPServer(
@@ -82,7 +92,7 @@ async def build_server(
         exist than were returned. Funds cannot be sorted by past return, on purpose.
         """
         return _run(
-            catalogue.search,
+            Catalogue.search,
             text=text,
             asset_class=asset_class,
             max_risk_class=max_risk_class,
@@ -99,7 +109,7 @@ async def build_server(
     @mcp.tool(title="Get one fund", annotations=READ_ONLY)
     def get_fund(isin: Isin) -> FundDetail:
         """All figures for one fund: costs, fees, risk, returns, volatility, worst fall, size."""
-        return FundDetail(fund=_run(catalogue.get, isin))
+        return FundDetail(fund=_run(Catalogue.get, isin))
 
     @mcp.tool(title="Compare funds", annotations=READ_ONLY)
     def compare_funds(
@@ -110,7 +120,7 @@ async def build_server(
         Returns each fund's figures plus, for every figure, which fund is lowest, which is highest
         and the gap, already computed. Pass on the cautions: they say what isn't comparable.
         """
-        return _run(catalogue.compare, isins)
+        return _run(Catalogue.compare, isins)
 
     @mcp.tool(title="Quote a fund document", annotations=READ_ONLY)
     def get_document_excerpt(
@@ -128,23 +138,13 @@ async def build_server(
         happens if the manager fails, how to complain. Most documents are in Spanish. Give a query,
         a section, or both. Only some funds have a document (has_document).
         """
-        return _run(catalogue.excerpts, isin, query=query, section=section, limit=limit)
+        return _run(Catalogue.excerpts, isin, query=query, section=section, limit=limit)
 
     @mcp.tool(title="Describe the catalogue", annotations=READ_ONLY)
     def describe_catalogue() -> CatalogueInfo:
         """What the catalogue covers: number of funds by asset class, data date, sources, limits."""
-        return _run(catalogue.info)
+        return _run(Catalogue.info)
 
     for tool in await mcp.list_tools():
         guard.allowed[tool.name] = set(tool.input_schema.get("properties", {}))
     return mcp
-
-
-# GOAL:   let the assistant read the errors it can fix, and nothing else.
-# HOW:    CatalogueError → ToolError (its message is shown). Any other exception stays as it is:
-#         the SDK hides its text from the client and logs the traceback.
-def _run(fn, *args, **kwargs):
-    try:
-        return fn(*args, **kwargs)
-    except CatalogueError as e:
-        raise ToolError(str(e)) from e

@@ -1,0 +1,25 @@
+query,lang,sections,text
+gestora no puede pagar,es,default,insolven|no puede pagar|unable to pay
+insolvencia de la gestora,es,default,
+manager cannot pay out,en,default,
+fallida de la gestora,ca,default,
+cómo reclamar,es,complaints,reclam|complain
+presentar una queja,es,complaints,
+how to complain,en,complaints,
+com puc reclamar,ca,complaints,
+periodo de mantenimiento recomendado,es,holding|product|risks|header,recomendad|recommended
+retirar dinero antes de tiempo,es,holding,
+recommended holding period,en,holding|product|risks|header,
+quant de temps mantenir la inversió,ca,holding|product,
+costes corrientes comisión de gestión,es,costs|holding,
+comisión de salida,es,costs|holding,comisi[oó]n(es)? de (salida|reembolso)|costes de salida|exit
+ongoing costs,en,costs|holding,
+costos i comissions,ca,costs|holding,
+indicador de riesgo,es,risks,indicador|clase de riesgo|risk indicator
+escenario de tensión,es,risks|default,tensi[oó]n|stress
+risk indicator,en,risks,
+escenaris de rendibilitat,ca,risks|default,
+objetivo de inversión,es,product|header,
+inversor minorista al que va dirigido,es,product|header,minorista|retail
+who is this fund intended for,en,product|header,
+política d'inversió,ca,product|header,

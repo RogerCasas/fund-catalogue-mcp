@@ -21,5 +21,5 @@ def catalogue(tmp_path):
 @pytest.fixture
 async def client(catalogue):
     # In-memory: the real protocol code runs, without a process or network.
-    async with Client(await build_server(catalogue, burst=1000)) as c:
+    async with Client(await build_server(lambda: catalogue, burst=1000)) as c:
         yield c

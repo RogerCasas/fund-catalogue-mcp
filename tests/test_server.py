@@ -90,7 +90,7 @@ async def test_unexpected_crash_hides_its_text(client, catalogue):
 
 
 async def test_rate_limit_is_a_readable_error(catalogue):
-    async with Client(await build_server(catalogue, per_minute=1, burst=2)) as c:
+    async with Client(await build_server(lambda: catalogue, per_minute=1, burst=2)) as c:
         for _ in range(2):
             assert not (await c.call_tool("describe_catalogue", {})).is_error
         assert "Wait" in error(await c.call_tool("describe_catalogue", {}))

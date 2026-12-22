@@ -13,8 +13,11 @@ import subprocess
 import sys
 
 import pytest
+from mcp import Client
 
-from fund_catalogue_mcp.demo import demo_isin
+from fund_catalogue_mcp.catalogue import CatalogueFile
+from fund_catalogue_mcp.demo import demo_isin, write_demo
+from fund_catalogue_mcp.server import build_server
 
 BOND, NORDIC = demo_isin(2), demo_isin(4)
 FORBIDDEN = (
@@ -103,15 +106,32 @@ async def test_junk_input_never_crashes_or_leaks(client):
         assert result.content[0].text.strip() != f"Error executing tool {tool}", (tool, args)
 
 
-def test_damaged_catalogue_is_a_clean_refusal(tmp_path):
-    bad = tmp_path / "bad.sqlite"
-    bad.write_bytes(b"not a database" * 50)
+@pytest.mark.anyio
+@pytest.mark.parametrize("damaged", [False, True])
+async def test_unusable_file_is_explained_then_works_once_built(tmp_path, damaged):
+    path = tmp_path / "private-folder" / "c.sqlite"
+    path.parent.mkdir()
+    if damaged:
+        path.write_bytes(b"not a database" * 50)
+    file = CatalogueFile(path)
+    async with Client(await build_server(file.open)) as c:
+        before = await c.call_tool("describe_catalogue", {})
+        assert before.is_error and "build_catalogue.py" in before.content[0].text
+        assert "private-folder" not in before.content[0].text  # the path stays in the log
+        path.unlink(missing_ok=True)  # on Windows this fails if the bad file was left open
+        write_demo(path)
+        after = await c.call_tool("describe_catalogue", {})
+        assert not after.is_error
+    file.close()
+
+
+def test_the_real_command_starts_without_a_catalogue(tmp_path):
     done = subprocess.run(
-        [sys.executable, "-m", "fund_catalogue_mcp", "--catalogue", str(bad)],
-        stdin=subprocess.DEVNULL,
+        [sys.executable, "-m", "fund_catalogue_mcp", "--catalogue", str(tmp_path / "none.sqlite")],
+        stdin=subprocess.DEVNULL,  # no app on the other side, so it stops at once
         capture_output=True,
         text=True,
         timeout=60,
     )
-    assert done.returncode == 1 and done.stdout == ""
+    assert done.returncode == 0 and done.stdout == ""
     assert "Cannot open the catalogue" in done.stderr and "Traceback" not in done.stderr

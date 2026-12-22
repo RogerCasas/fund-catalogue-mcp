@@ -4,7 +4,14 @@ from concurrent.futures import ThreadPoolExecutor
 import pytest
 
 from fund_catalogue_mcp import isin
-from fund_catalogue_mcp.catalogue import SORTS, Catalogue, CatalogueError
+from fund_catalogue_mcp.catalogue import (
+    SORTS,
+    Catalogue,
+    CatalogueError,
+    guess_sections,
+    plain_words,
+    words_found,
+)
 from fund_catalogue_mcp.demo import demo_isin, write_demo
 from fund_catalogue_mcp.schema import clean
 
@@ -132,6 +139,19 @@ def test_section_goes_first_without_hiding_better_matches(catalogue):
 def test_filler_words_do_not_choose_the_passage(catalogue):
     r = catalogue.excerpts(NORDIC, query="qué pasa si la gestora quiebra")
     assert [e.section for e in r.excerpts] == ["default"]
+
+
+def test_question_in_another_language_finds_the_section(catalogue):
+    # The demo document is in Spanish and shares no word with these questions.
+    assert catalogue.excerpts(NORDIC, query="manager bankruptcy").excerpts[0].section == "default"
+
+
+def test_every_word_asked_for_beats_the_guessed_section():
+    text = "¿Cuáles son los costes? No hay comisión de salida."
+    assert words_found(plain_words("comisión de salida"), text) == 2
+    assert guess_sections("How long to hold it, and the risk?") == ["holding", "risks"]
+    assert guess_sections("La gestora no pot pagar") == ["default"]
+    assert guess_sections("clientes ING") == []
 
 
 def test_smallest_fall_is_the_lowest(catalogue):

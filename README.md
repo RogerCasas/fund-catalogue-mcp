@@ -57,6 +57,19 @@ python scripts\build_catalogue.py
 ```
 Then replace `--demo` with `--catalogue C:\path\to\fund-catalogue-mcp\data\catalogue.sqlite`. On data to August 2026 this gives 1,007 funds, 24 of them with a document, in a file of about 1 MB.
 
+If that file is missing or damaged, the server still starts, and the assistant tells you in the chat which command builds it.
+
+## Document search, measured
+Fund documents all have the same sections by law, so the search recognises what a question is about in Spanish, Catalan or English, and uses it to choose between passages. `python scripts/eval_search.py`, on 24 real documents:
+
+| | Before | After |
+|---|---|---|
+| 24 short questions written for this, asked about every document: the first passage is from the right section | 43 % | 88 % |
+| Seven of those: the first passage has the words the answer needs | 145 of 168 | 155 of 168 |
+| 27 checks with questions from an earlier project: the first passage is from the right section | 22 % | 81 % |
+
+The third row wasn't used to write the word lists, but it was looked at while choosing between versions, so treat it as a second check and not as proof on unseen questions.
+
 ## Security
 What the server can reach on your computer, what could still go wrong, and how it is tested: [SECURITY.md](SECURITY.md).
 

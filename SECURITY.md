@@ -6,7 +6,7 @@ This server runs on your own computer, started by your AI assistant's app. This 
 | | |
 |---|---|
 | Network | Nothing. It opens no port and makes no connection. It talks only to the app that started it |
-| Files | Reads the one catalogue file named in the start command. No tool takes a path or a web address. `--demo` creates a temporary file and deletes it when it stops |
+| Files | Reads the one catalogue file named in the start command, and tries it again on a later question if it couldn't be opened. No tool takes a path or a web address. `--demo` creates a temporary file and deletes it when it stops |
 | Programs | Starts none |
 | Changes | None. SQLite itself opens the catalogue read-only |
 
@@ -19,7 +19,7 @@ Only the app that started it, through a private pipe. Someone on your network or
 - **A poisoned package.** The likeliest way in for any Python program. Versions are fixed with hashes in `requirements.txt`, and CI checks them for known vulnerabilities. Install with that file.
 - **Instructions hidden in a fund document.** They could mislead the assistant's answer. This server has no action to abuse, but other tools connected to the same chat might, so keep confirmation on for tools that write, send or delete.
 - **A malicious change to this repo.** Read a pull request before merging it, above all one from a stranger or one that touches `requirements.txt` or `.github/`. Don't run a stranger's branch on your computer.
-- **A catalogue file from someone else.** Build your own. A damaged file is refused, but there's no reason to open one you didn't make.
+- **A catalogue file from someone else.** Build your own. A damaged file is refused (the server says so in the chat, without showing its path), but there's no reason to open one you didn't make.
 
 ## How it is checked
 `tests/test_security.py` fails if any tool opens a file, connects, or starts a program, and sends junk input looking for crashes. `tests/test_server.py` fails if a tool is added without being listed there. `tests/test_catalogue.py` checks that the database refuses writes.
