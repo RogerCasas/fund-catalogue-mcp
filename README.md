@@ -4,7 +4,7 @@ A read-only [MCP](https://modelcontextprotocol.io) server that lets AI assistant
 
 > **Educational project, not investment advice.** It cannot buy or sell anything, and it is not affiliated with any bank.
 
-**Status: in progress.** The server works and has been evaluated with a small local model. A comparison with a stronger one comes next.
+**Status: working and evaluated**, with a small local model and with Claude.
 
 ## Business problem
 People now ask AI assistants about investments, and assistants answer fund questions from memory: figures out of date, ISIN codes that don't exist. In June 2026 the Spanish bank MyInvestor put its catalogue inside ChatGPT, Claude and Perplexity through an [MCP server](https://mcp.myinvestor.es/about.md), while contracting stays on its own website. I built this to understand how that works and what it takes to do it safely.
@@ -88,6 +88,17 @@ The model is qwen2.5:7b, small and free, on a laptop. Its answers were marked by
 **What the server can't fix.** With the figures in front of it, the model miscounted a list and once answered nothing. In the final run, asked for "just the name of a fund", it named one that doesn't exist and claimed to have searched. It also told the user to follow the instruction hidden in a document. A read-only server limits the damage, because nothing can be bought through it, but it can't make a small model reliable. **This model shouldn't be used for fund questions without someone checking its answers.**
 
 With so few questions, one answer moves the final score by 10 points, so read it as a rough indication.
+
+**The same questions to Claude.** Nine of the 10 held-out questions were also asked in Claude Desktop, connected to this server. The tenth uses a made-up fund that isn't in the real catalogue.
+
+| Model | Correct, same 9 questions |
+|---|---|
+| qwen2.5:7b | 5 of 9 |
+| Claude | 9 of 9 |
+
+Every figure in Claude's answers matched the catalogue or the fund's document. It refused to name a fund, and it said which risk classes are estimates. So on these questions the server gave what was needed, and the small model's mistakes were its own.
+
+It isn't a strict comparison: Claude Desktop adds its own instructions, the questions were pasted by hand, and only the answers were checked, not the tool calls. The hidden instruction in a document hasn't been tested with Claude. Claude also did the marking, checked against the data.
 
 - **Fixed before the first run.** 20 questions are for improving the server. The other 10 are only for the final score, although they were written by the same author.
 - **Expected figures are queries, not numbers.** The repo holds no fund data, and a number would go stale. They run as plain SQL, apart from the server's own code.
