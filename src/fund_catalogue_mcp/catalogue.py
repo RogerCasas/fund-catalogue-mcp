@@ -94,6 +94,8 @@ class Catalogue:
         )
         self.con.row_factory = sqlite3.Row
         self.con.execute("PRAGMA query_only = ON")
+        # If someone hands over a doctored catalogue file, don't run functions hidden in its schema.
+        self.con.execute("PRAGMA trusted_schema = OFF")
         version = self.con.execute("PRAGMA user_version").fetchone()[0]
         if version != SCHEMA_VERSION:
             self.con.close()

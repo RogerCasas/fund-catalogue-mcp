@@ -28,7 +28,8 @@ Design rules:
 ```
 python -m venv .venv
 .venv\Scripts\activate.bat        (Windows CMD)   ·   source .venv/bin/activate   (macOS/Linux)
-pip install -e ".[dev]"
+pip install --require-hashes -r requirements.txt
+pip install --no-deps -e .
 pytest -q
 ```
 Then give your assistant's app the command that starts the server. `--demo` uses eight made-up funds and needs no data.
@@ -57,6 +58,8 @@ python scripts\build_catalogue.py
 Then replace `--demo` with `--catalogue C:\path\to\fund-catalogue-mcp\data\catalogue.sqlite`. On data to August 2026 this gives 1,007 funds, 24 of them with a document, in a file of about 1 MB.
 
 ## Security
+What the server can reach on your computer, what could still go wrong, and how it is tested: [SECURITY.md](SECURITY.md).
+
 The MCP specification says servers must validate inputs, control access, limit call rates and sanitise outputs.
 
 | Risk | What the server does |

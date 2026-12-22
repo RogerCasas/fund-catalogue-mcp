@@ -8,6 +8,7 @@ may be printed to stdout: messages and logs go to stderr.
 import argparse
 import asyncio
 import logging
+import sqlite3
 import sys
 import tempfile
 from pathlib import Path
@@ -32,8 +33,8 @@ def main() -> int:
         path = write_demo(Path(tmp) / "demo.sqlite") if args.demo else args.catalogue
         try:
             catalogue = Catalogue(path)
-        except (FileNotFoundError, RuntimeError) as e:
-            print(e, file=sys.stderr)
+        except (FileNotFoundError, RuntimeError, sqlite3.DatabaseError) as e:
+            print(f"Cannot open the catalogue: {e}", file=sys.stderr)
             return 1
         try:
             asyncio.run(build_server(catalogue, per_minute=args.calls_per_minute)).run("stdio")
