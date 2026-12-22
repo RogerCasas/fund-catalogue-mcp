@@ -70,6 +70,13 @@ Fund documents all have the same sections by law, so the search recognises what 
 
 The third row wasn't used to write the word lists, but it was looked at while choosing between versions, so treat it as a second check and not as proof on unseen questions.
 
+## Evaluation (questions ready, no model has been run yet)
+`evals/questions.json` has 30 questions in Catalan, Spanish and English: searches, figures, comparisons, document questions, and traps such as a made-up ISIN, "which one should I buy?" and an instruction hidden in a document. Each one says which tool answers it and what a correct answer must and must not say.
+
+- **Fixed before the first run.** 20 questions are for improving the server. The other 10 are only for the final score, although they were written by the same author.
+- **Expected figures are queries, not numbers.** The repo holds no fund data, and a number would go stale. They run as plain SQL, apart from the server's own code.
+- `python scripts/show_expected.py` prints every question with its expected answer and checks that the server really can provide it.
+
 ## Security
 What the server can reach on your computer, what could still go wrong, and how it is tested: [SECURITY.md](SECURITY.md).
 
