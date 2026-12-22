@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "fund-catalogue-mcp"
+version = "0.1.0"
+description = "Read-only MCP server that lets AI assistants search, compare and cite Spanish investment funds."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.12"
+dependencies = [
+    "mcp>=2.4,<3",   # SDK v2 speaks the 2026-07-28 protocol and still serves 2025 clients
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=9.2",
+    "ruff>=0.17",
+]
+
+[project.scripts]
+fund-catalogue-mcp = "fund_catalogue_mcp.__main__:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+# E/F: pycodestyle + pyflakes basics · I: import order · B: common bugs · UP: modern syntax
+select = ["E", "F", "I", "B", "UP"]

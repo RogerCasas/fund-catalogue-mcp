@@ -1,0 +1,84 @@
+# fund-catalogue-mcp
+
+A read-only [MCP](https://modelcontextprotocol.io) server that lets AI assistants such as Claude search, compare and cite about 1,000 investment funds sold in Spain, with figures computed by code.
+
+> **Educational project, not investment advice.** It cannot buy or sell anything, and it is not affiliated with any bank.
+
+**Status: in progress.** The server works; measuring how well assistants use it comes next.
+
+## Business problem
+People now ask AI assistants about investments, and assistants answer fund questions from memory: figures out of date, ISIN codes that don't exist. In June 2026 the Spanish bank MyInvestor put its catalogue inside ChatGPT, Claude and Perplexity through an [MCP server](https://mcp.myinvestor.es/about.md), while contracting stays on its own website. I built this to understand how that works and what it takes to do it safely.
+
+## What I built
+| Tool | What it answers |
+|---|---|
+| `search_funds` | Funds by name, manager, asset class, risk, cost, volatility or size |
+| `get_fund` | Every figure for one fund |
+| `compare_funds` | 2–5 funds side by side: who is lowest, who is highest and the gap, already computed, plus what isn't comparable |
+| `get_document_excerpt` | Quotes from a fund's key information document (KID), with the page |
+| `describe_catalogue` | What the catalogue covers, its date, its sources and its limits |
+
+Design rules:
+- **The code calculates, the assistant only talks.** Every figure, ranking and gap is computed by the server.
+- **Every figure says where it comes from.** A risk class is marked as official (from the fund's document) or as our estimate. An unknown figure is empty, never zero.
+- **Errors teach.** A made-up ISIN fails its check digit and the assistant is told to search by name. A misspelt filter is refused, not silently ignored.
+- **No "best fund".** Comparisons say lowest and highest, and results can't be sorted by past return.
+
+## Try it
+```
+python -m venv .venv
+.venv\Scripts\activate.bat        (Windows CMD)   ·   source .venv/bin/activate   (macOS/Linux)
+pip install --require-hashes -r requirements.txt
+pip install --no-deps -e .
+pytest -q
+```
+Then give your assistant's app the command that starts the server. `--demo` uses eight made-up funds and needs no data.
+
+**Claude Code**
+```
+claude mcp add fund-catalogue -- C:\path\to\fund-catalogue-mcp\.venv\Scripts\fund-catalogue-mcp.exe --demo
+```
+**Claude Desktop**: Settings → Developer → Edit Config, then quit the app completely and open it again.
+```json
+{
+  "mcpServers": {
+    "fund-catalogue": {
+      "command": "C:\\path\\to\\fund-catalogue-mcp\\.venv\\Scripts\\fund-catalogue-mcp.exe",
+      "args": ["--demo"]
+    }
+  }
+}
+```
+
+### With real funds
+The real catalogue is built on your machine from the local data of two earlier projects, [portfolio-builder](https://github.com/RogerCasas/portfolio-builder) (CNMV open data) and [fund-doc-assistant](https://github.com/RogerCasas/fund-doc-assistant) (fund documents). With the three repos side by side and those two set up:
+```
+python scripts\build_catalogue.py
+```
+Then replace `--demo` with `--catalogue C:\path\to\fund-catalogue-mcp\data\catalogue.sqlite`. On data to August 2026 this gives 1,007 funds, 24 of them with a document, in a file of about 1 MB.
+
+## Security
+What the server can reach on your computer, what could still go wrong, and how it is tested: [SECURITY.md](SECURITY.md).
+
+The MCP specification says servers must validate inputs, control access, limit call rates and sanitise outputs.
+
+| Risk | What the server does |
+|---|---|
+| Something gets changed or bought | No tool writes. SQLite itself opens the file read-only, and tests check that writes fail and that no new tool appears unnoticed |
+| Hostile or wrong input | Types, ranges and lengths are checked before a tool runs; unknown arguments are refused; values never become part of a query |
+| Instructions hidden in a document | Excerpts are labelled as quotes with their page, invisible characters are removed, and the assistant is told never to follow them. This lowers the risk but can't remove it. The server has no action to abuse, but other tools in the same chat might |
+| A runaway assistant | 60 calls a minute with bursts of 20, and a limit on the size of each answer |
+| Leaking what the user asked | Logs keep the tool, filters and time, and only the length of free text |
+| Leaking internals | An unexpected error shows the assistant no detail; the trace stays in the local log |
+
+**Access control:** the server runs as a local process started by the user's own app, so whoever can use the computer can use it. It opens no network port. Serving it over the internet would need authentication and permission to republish the data, and is out of scope for now.
+
+## Limitations
+- Funds with under 3 years of prices or under €10 million are left out, as are most guaranteed, fixed-maturity and non-euro funds. There is one share class per fund.
+- Most risk classes are estimates. Checked in portfolio-builder against 15 official ones: 12 equal, 3 one class lower.
+- About one fund in six has no reliable official category, so its asset class is an estimate and is marked as one.
+- Document text comes from PDFs with columns, so a passage can mix neighbouring paragraphs.
+- The server tells the assistant to inform and not advise, but can't force it: the assistant writes the final answer.
+
+## Data and terms of use
+The repo holds no fund data. CNMV files and fund documents are downloaded by the two other projects' scripts and stay on your machine; each excerpt carries a link to its source.
